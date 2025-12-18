@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CBT SMPN 18 Medan</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Orbitron:wght@600&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box;font-family:Poppins,sans-serif;}
+body{
+  margin:0;
+  min-height:100vh;
+  background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+  color:#fff;
+}
+.screen{display:none;min-height:100vh;padding:20px;align-items:center;justify-content:center;flex-direction:column;}
+.screen.active{display:flex;}
+.card{
+  width:100%;
+  max-width:520px;
+  background:rgba(255,255,255,.12);
+  backdrop-filter:blur(12px);
+  border-radius:18px;
+  padding:22px;
+  position:relative;
+}
+h1{font-family:Orbitron;text-align:center;margin:10px 0;font-size:32px;}
+input,select,textarea,button{
+  width:100%;padding:12px;margin:7px 0;border:none;border-radius:10px;font-size:14px
+}
+textarea{resize:vertical}
+button{background:#00c6ff;font-weight:700;cursor:pointer}
+button:hover{opacity:.85}
+.menu-btn{display:flex;align-items:center;gap:10px;margin:10px 0}
+.top{position:fixed;right:10px;top:10px;font-size:14px}
+.logout{position:fixed;right:10px;top:38px;cursor:pointer;font-size:14px}
+.back-btn{position:absolute;left:15px;top:15px;cursor:pointer;font-size:14px;color:#fff}
+.timer{font-size:16px;font-weight:700;margin-bottom:10px;}
+.soal-box{border:1px solid rgba(255,255,255,.6); padding:15px; margin:15px 0; border-radius:12px;}
+
+/* ===== TAMBAHAN STYLE GOOGLE FORM ===== */
+.opsi{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:8px 10px;
+  border-radius:8px;
+  cursor:pointer;
+}
+.opsi:hover{
+  background:rgba(255,255,255,.08);
+}
+.opsi input{
+  width:auto;
+  margin-top:4px;
+}
+.opsi span{
+  line-height:1.4;
+}
+/* ===================================== */
+</style>
+</head>
+
+<body>
+
+<div class="top" id="topUser"></div>
+<div class="logout" onclick="logout()">🚪 Keluar</div>
+
+<!-- BIODATA -->
+<div class="screen" id="bio">
+  <div class="card">
+    <h1>CBT SMPN 18 MEDAN</h1>
+    <input id="nama" placeholder="Nama Lengkap">
+    <input id="email" placeholder="Email">
+    <select id="role">
+      <option value="">Pilih Peran</option>
+      <option value="guru">Guru</option>
+      <option value="siswa">Siswa</option>
+    </select>
+    <button onclick="lanjut()">Lanjut</button>
+  </div>
+</div>
+
+<!-- LOGIN GURU -->
+<div class="screen" id="guruLogin">
+  <div class="card">
+    <span class="back-btn" onclick="show('bio')">⬅ Kembali</span>
+    <h1>Verifikasi Guru</h1>
+    <input id="passGuru" type="password" placeholder="Password Guru">
+    <button onclick="masukGuru()">Masuk</button>
+  </div>
+</div>
+
+<!-- DASHBOARD GURU -->
+<div class="screen" id="guruDash">
+  <div class="card">
+    <h1>Aplikasi Ujian</h1>
+    <button class="menu-btn" onclick="show('buatSoal')">📝 Buat Soal Ujian</button>
+    <button class="menu-btn" onclick="show('nilaiGuru')">📊 Lihat Nilai Siswa</button>
+  </div>
+</div>
+
+<!-- BUAT SOAL -->
+<div class="screen" id="buatSoal">
+  <div class="card">
+    <span class="back-btn" onclick="show('guruDash')">⬅ Kembali</span>
+    <h1>Buat Soal</h1>
+
+    <input id="judulUjian" placeholder="Judul Ujian">
+    <input id="passUjian" placeholder="Password Ujian Siswa">
+    <input id="waktuUjian" placeholder="Waktu Ujian (menit)" type="number">
+    <label>
+      <input type="checkbox" id="lihatNilai"> Izinkan siswa melihat nilai
+    </label>
+
+    <button onclick="mulaiBuatSoal()">▶ Mulai Buat Soal</button>
+
+    <div id="areaSoal" style="display:none">
+      <div id="soalContainer"></div>
+      <button onclick="tambahSoal()">➕ Tambah Soal</button>
+      <button onclick="simpanUjian()">💾 Simpan Ujian</button>
+    </div>
+  </div>
+</div>
+
+<!-- NILAI GURU -->
+<div class="screen" id="nilaiGuru">
+  <div class="card">
+    <span class="back-btn" onclick="show('guruDash')">⬅ Kembali</span>
+    <h1>Nilai Siswa</h1>
+    <div id="listNilai"></div>
+  </div>
+</div>
+
+<!-- DASHBOARD SISWA -->
+<div class="screen" id="siswaDash">
+  <div class="card">
+    <h1>Aplikasi Ujian</h1>
+    <button class="menu-btn" onclick="mulaiUjian()">✏️ Kerjakan Ujian</button>
+    <button class="menu-btn" onclick="riwayat()">📁 Riwayat Ujian</button>
+  </div>
+</div>
+
+<!-- UJIAN -->
+<div class="screen" id="ujian">
+  <div class="card">
+    <h1>Ujian</h1>
+    <div class="timer" id="timer"></div>
+    <div id="soalView"></div>
+    <button onclick="selesai()">Selesai</button>
+  </div>
+</div>
+
+<script>
+let user=null, soalData=null, timerInterval=null;
+let listSoal=[];
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function lanjut(){
+  if(!nama.value||!email.value||!role.value){alert('Lengkapi data');return;}
+  user={nama:nama.value,email:email.value,role:role.value};
+  localStorage.setItem('session',JSON.stringify(user));
+  topUser.innerText='Halo, '+user.nama;
+  role.value==='guru'?show('guruLogin'):show('siswaDash');
+}
+
+function masukGuru(){
+  if(passGuru.value!=='TEACHERTWENTYEIGHT18'){alert('Password salah');return;}
+  show('guruDash');
+}
+
+function mulaiBuatSoal(){
+  if(!judulUjian.value||!passUjian.value||!waktuUjian.value){
+    alert('Lengkapi data ujian');
+    return;
+  }
+  document.getElementById('areaSoal').style.display='block';
+}
+
+function tambahSoal(){
+  const idx=listSoal.length+1;
+  const box=document.createElement('div');
+  box.className='soal-box';
+  box.innerHTML=`
+    <b>Soal ${idx}</b>
+    <textarea class="soalText" placeholder="Tulis soal"></textarea>
+    <input class="opsiA" placeholder="Opsi A">
+    <input class="opsiB" placeholder="Opsi B">
+    <input class="opsiC" placeholder="Opsi C">
+    <input class="opsiD" placeholder="Opsi D">
+    <input type="number" class="nilaiSoal" value="100">
+    <select class="kunci">
+      <option value="A">Jawaban A</option>
+      <option value="B">Jawaban B</option>
+      <option value="C">Jawaban C</option>
+      <option value="D">Jawaban D</option>
+    </select>`;
+  soalContainer.appendChild(box);
+  listSoal.push(box);
+}
+
+function simpanUjian(){
+  let soal=[];
+  for(let s of listSoal){
+    soal.push({
+      soal:s.querySelector('.soalText').value,
+      opsi:{
+        A:s.querySelector('.opsiA').value,
+        B:s.querySelector('.opsiB').value,
+        C:s.querySelector('.opsiC').value,
+        D:s.querySelector('.opsiD').value
+      },
+      kunci:s.querySelector('.kunci').value,
+      nilai:+s.querySelector('.nilaiSoal').value
+    });
+  }
+  localStorage.setItem('soal',JSON.stringify({
+    judul:judulUjian.value,
+    passUjian:passUjian.value,
+    waktu:waktuUjian.value,
+    lihatNilai:lihatNilai.checked,
+    soal
+  }));
+  alert('Ujian disimpan');
+  show('guruDash');
+}
+
+function mulaiUjian(){
+  const s=localStorage.getItem('soal');
+  if(!s){alert('Belum ada soal');return;}
+  soalData=JSON.parse(s);
+  if(prompt('Password ujian')!==soalData.passUjian){alert('Salah');return;}
+
+  soalView.innerHTML='';
+  soalData.soal.forEach((o,i)=>{
+    let keys=Object.keys(o.opsi).sort(()=>Math.random()-0.5);
+    soalView.innerHTML+=`
+      <div class="soal-box">
+        <b>${i+1}. ${o.soal}</b>
+        ${keys.map(k=>`
+          <label class="opsi">
+            <input type="radio" name="jawab${i}" value="${k}">
+            <span>${k}. ${o.opsi[k]}</span>
+          </label>
+        `).join('')}
+      </div>`;
+  });
+
+  show('ujian');
+  startTimer(soalData.waktu*60);
+}
+
+function startTimer(sec){
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    let m=Math.floor(sec/60), s=sec%60;
+    timer.innerText=`Sisa waktu ${m}:${s<10?'0'+s:s}`;
+    if(sec--<=0) selesai();
+  },1000);
+}
+
+function selesai(){
+  clearInterval(timerInterval);
+  alert('Ujian selesai');
+  show('siswaDash');
+}
+
+function riwayat(){
+  let r=JSON.parse(localStorage.getItem('nilaiSiswa')||'[]');
+  alert(r.map(x=>`${x.tanggal}: ${x.nilai}`).join('\n')||'Belum ada');
+}
+
+function logout(){
+  if(confirm('Keluar & ganti akun?')){
+    localStorage.removeItem('session');
+    location.reload();
+  }
+}
+
+window.onload=function(){
+  const s=localStorage.getItem('session');
+  if(!s){show('bio');return;}
+  user=JSON.parse(s);
+  topUser.innerText='Halo, '+user.nama;
+  user.role==='guru'?show('guruDash'):show('siswaDash');
+}
+</script>
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCseekElaVUFnT5oB4VQD16EyIyYsaIwdE",
+  authDomain: "ujian-smpn18medan.firebaseapp.com",
+  projectId: "ujian-smpn18medan",
+  storageBucket: "ujian-smpn18medan.appspot.com",
+  messagingSenderId: "777826509082",
+  appId: "1:777826509082:web:778691ae877961140a4ca3"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+console.log("Firebase sudah nyambung");
+</script>
+</body>
+  </html>
